@@ -1,0 +1,10 @@
+# 密钥与环境配置
+backend/.env
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 测试虚拟环境与产物
+tests/.venv/
+tests/logs/
