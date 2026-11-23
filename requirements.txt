@@ -1,0 +1,6 @@
+# 生产依赖（版本锁定为测试套件实测通过版本，见 tests/.venv）
+fastapi==0.165.0
+uvicorn==0.54.0
+openai==3.57.0
+pydantic==2.14.4
+python-dotenv==1.2.4

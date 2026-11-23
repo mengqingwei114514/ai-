@@ -1,10 +1,17 @@
-# 密钥与环境配置
-backend/.env
+# 密钥与环境配置（任意层级，绝不入库）
+.env
+.env.*
+!.env.example
 
 # Python 缓存
 __pycache__/
 *.pyc
 
-# 测试虚拟环境与产物
+# 虚拟环境
+.venv/
+venv/
+
+# 测试产物与日志
 tests/.venv/
 tests/logs/
+*.log
