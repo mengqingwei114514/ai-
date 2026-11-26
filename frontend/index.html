@@ -332,18 +332,20 @@ function addClue(clue){
 }
 
 /* ---------- 打字机 ---------- */
-let typeQueue = '', typeTimer = null;
-function enqueueType(text){
+let typeQueue = '', typeTimer = null, typeTarget = null;
+function enqueueType(text, target){
   typeQueue += text;
+  typeTarget = target;
   if (!typeTimer) typeTimer = setInterval(flushType, 18);
 }
 function flushType(){
   if (typeQueue.length){
-    if (state.bubbleText) state.bubbleText.textContent += typeQueue[0];
+    if (typeTarget) typeTarget.textContent += typeQueue[0];
     typeQueue = typeQueue.slice(1);
   } else {
     clearInterval(typeTimer);
     typeTimer = null;
+    typeTarget = null;
   }
 }
 
@@ -351,7 +353,7 @@ function flushType(){
 function handleEvent(ev){
   if (!ev || typeof ev !== 'object') return;
   if (ev.type === 'text_chunk'){
-    if (state.bubbleText && ev.content) enqueueType(String(ev.content));
+    if (state.bubbleText && ev.content) enqueueType(String(ev.content), state.bubbleText);
   } else if (ev.type === 'meta_update'){
     if (ev.npc_state && ev.npc_state.npc_id) updateNpcCard(ev.npc_state);
     if (ev.new_clue && typeof ev.new_clue === 'object' && ev.new_clue.id) addClue(ev.new_clue);
@@ -450,6 +452,7 @@ async function init(){
       selectNpc(state.npcs[0].npc_id, true);
       narration('你抵达' + (world.title || '雾隐庄园') + '。迷雾渐浓，真相深藏。');
     }
+    setBusy(false);
   } catch (e) {
     $('npcList').textContent = '';
     const d = document.createElement('div');

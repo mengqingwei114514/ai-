@@ -92,17 +92,37 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
-# 前台演戏模型（Qwen4-Max）
-QWEN_BASE_URL = os.getenv(
-    "QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"
+# 魔搭创空间免费推理额度适配：平台自动注入 OPENAI_BASE_URL / MODEL_NAME（可能还有令牌变量），
+# 优先专用变量，其次创空间注入变量，最后才是默认值。
+STUDIO_BASE_URL = os.getenv("OPENAI_BASE_URL", "").rstrip("/")
+STUDIO_MODEL = os.getenv("MODEL_NAME", "")
+STUDIO_TOKEN = (
+    os.getenv("OPENAI_API_KEY")
+    or os.getenv("MODELSCOPE_API_TOKEN")
+    or os.getenv("MODELSCOPE_API_KEY")
+    or os.getenv("MODELSCOPE_SDK_TOKEN")
+    or ""
 )
-QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen4-max")
-QWEN_API_KEY = os.getenv("DASHSCOPE_API_KEY") or os.getenv("QWEN_API_KEY") or ""
 
-# 后台导演裁判模型（DeepSeek-V4-Pro）
-DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
-DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-v4-pro")
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY") or ""
+# 前台演戏模型（默认 Qwen4-Max；创空间内自动切换为免费额度模型）
+QWEN_BASE_URL = os.getenv("QWEN_BASE_URL") or STUDIO_BASE_URL or "https://dashscope.aliyuncs.com/compatible-mode/v1"
+QWEN_MODEL = os.getenv("QWEN_MODEL") or STUDIO_MODEL or "qwen4-max"
+QWEN_API_KEY = os.getenv("DASHSCOPE_API_KEY") or os.getenv("QWEN_API_KEY") or STUDIO_TOKEN
+
+# 后台导演裁判模型（默认 DeepSeek-V4-Pro；创空间内自动切换为免费额度模型）
+DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL") or STUDIO_BASE_URL or "https://api.deepseek.com"
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL") or STUDIO_MODEL or "deepseek-v4-pro"
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY") or STUDIO_TOKEN
+
+logger.info(
+    "模型配置：演戏模型=%s（%s），裁判模型=%s（%s）",
+    QWEN_MODEL, QWEN_BASE_URL, DEEPSEEK_MODEL, DEEPSEEK_BASE_URL,
+)
+if not QWEN_API_KEY:
+    logger.warning(
+        "未检测到任何模型密钥（DASHSCOPE_API_KEY/QWEN_API_KEY/OPENAI_API_KEY/"
+        "MODELSCOPE_API_TOKEN/MODELSCOPE_API_KEY/MODELSCOPE_SDK_TOKEN），将使用兜底台词"
+    )
 
 # 长期记忆与超时
 MEMORY_TURNS = max(0, _env_int("MEMORY_TURNS", 10))

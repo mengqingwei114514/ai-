@@ -71,10 +71,20 @@ def wait_ready(base: str, timeout: float = 45.0) -> bool:
     return False
 
 
+# 后端识别的全部模型配置源（见 backend/main.py 环境变量解析），
+# 无密钥阶段必须全部清除并置空，避免 backend/.env 经 dotenv 重新注入
+_NO_KEY_VARS = (
+    "DASHSCOPE_API_KEY", "QWEN_API_KEY", "QWEN_BASE_URL", "QWEN_MODEL",
+    "DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL", "DEEPSEEK_MODEL",
+    "OPENAI_API_KEY", "OPENAI_BASE_URL", "MODEL_NAME",
+    "MODELSCOPE_API_TOKEN", "MODELSCOPE_API_KEY", "MODELSCOPE_SDK_TOKEN",
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy",
+)
+
+
 def start_backend(port: int, extra_env: dict, logfile: Path) -> subprocess.Popen:
     env = dict(os.environ)
-    for k in ("DASHSCOPE_API_KEY", "QWEN_API_KEY", "DEEPSEEK_API_KEY",
-              "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+    for k in _NO_KEY_VARS:
         env.pop(k, None)
     env["NO_PROXY"] = "*"
     env["no_proxy"] = "*"
@@ -127,7 +137,11 @@ def main() -> int:
 
     # ---------------- Phase A：无密钥兜底路径 ----------------
     print(f"\n================ Phase A：无密钥兜底路径（端口 {PORT_A}） ================")
-    proc_a, fh_a = start_backend(PORT_A, {"QWEN_API_KEY": "", "DEEPSEEK_API_KEY": ""}, LOGS / "backend_a.log")
+    proc_a, fh_a = start_backend(PORT_A, {
+        "QWEN_API_KEY": "", "DEEPSEEK_API_KEY": "",
+        "OPENAI_API_KEY": "", "OPENAI_BASE_URL": "", "MODEL_NAME": "",
+        "MODELSCOPE_API_TOKEN": "", "MODELSCOPE_API_KEY": "", "MODELSCOPE_SDK_TOKEN": "",
+    }, LOGS / "backend_a.log")
     base_a = f"http://127.0.0.1:{PORT_A}"
     try:
         if not wait_ready(base_a):
