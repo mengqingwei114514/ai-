@@ -1,25 +1,109 @@
 ---
-# 详细文档见https://modelscope.cn/docs/%E5%88%9B%E7%A9%BA%E9%97%B4%E5%8D%A1%E7%89%87
+# 以下为 ModelScope 创空间卡片信息（发布到魔搭时生效）
 domain: #领域：cv/nlp/audio/multi-modal/AutoML
 # - cv
 tags: #自定义标签
--
+- nlp
+- chatbot
+- game
+- llm
 datasets: #关联数据集
   evaluation:
-  #- iic/ICDAR13_HCTR_Dataset
   test:
-  #- iic/MTWI
   train:
-  #- iic/SIBR
 models: #关联模型
-#- iic/ofa_ocr-recognition_general_base_zh
-
-## 启动文件(若SDK为Gradio/Streamlit，默认为app.py, 若为Static HTML, 默认为index.html)
-# deployspec:
-#   entry_file: app.py
+- Qwen/Qwen3.5-35B-A3B
+- deepseek-ai/DeepSeek-V4.1-Flash-1017
 license: Apache License 2.0
 ---
-#### Clone with HTTP
+
+# 雾隐庄园 · 失控的NPC
+
+AI 驱动的悬疑剧本杀网页游戏。玩家扮演被困雾中的侦探，盘问三位各怀秘密的庄园人物，通过对话提升信任、压低戒备，逐步解锁线索，在雾散之前找出真凶。
+
+> 在线体验：https://www.modelscope.cn/studios/Daphne111/mystery-manor-rpg-mystery-manor-rpg-123
+
+## 玩法特色
+
+- **三位 NPC，三种秘密**：老管家约翰、女仆莉莉、侄子文森特，各有完整的人设、长期记忆与"真实/谎言时间线"——他们的证词滴水不漏，破绽只在追问中显现。
+- **信任 / 戒备动态变化**：每个问题都会影响 NPC 对你的态度，信任足够才会松口，逼得太紧反而缄默。
+- **7 条线索逐步解锁**：侦探笔记本实时记录，每一条都指向作案时间线上的关键一环。
+- **双模型架构**：Qwen 系模型负责 NPC 演戏（流式输出），DeepSeek 系模型担任幕后裁判（结构化 JSON 评估心理状态），分工清晰。
+- **无密钥也能玩**：未配置任何模型密钥时自动降级为内置兜底台词，游戏完整可玩。
+- **剧本数据驱动**：世界观、人设、时间线、线索全部定义在 `backend/scripts_data.json` 中，换一个 JSON 就能换一部新剧本。
+
+## 快速开始
+
 ```bash
- git clone https://www.modelscope.cn/studios/Daphne111/mystery-manor-rpg-mystery-manor-rpg-123.git
+pip install -r backend/requirements.txt
+python app.py
+# 浏览器打开 http://127.0.0.1:7860（端口由环境变量 PORT 控制，默认 7860）
 ```
+
+不配置任何环境变量即可游玩（兜底模式）。要接入真实大模型，见下文。
+
+## 配置模型（可选）
+
+复制模板并填写密钥：
+
+```bash
+cp backend/.env.example backend/.env   # .env 已被 .gitignore 排除，不会入库
+```
+
+| 变量 | 作用 |
+| --- | --- |
+| `QWEN_API_KEY` / `QWEN_BASE_URL` / `QWEN_MODEL` | 演戏模型（NPC 对话，需流式输出） |
+| `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 裁判模型（心理状态打分，需支持 JSON 输出） |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `MODEL_NAME` | 通用配置（ModelScope 创空间会自动注入后两者） |
+| `MODELSCOPE_API_TOKEN` / `MODELSCOPE_API_KEY` / `MODELSCOPE_SDK_TOKEN` | 令牌备选变量名，优先级低于 `OPENAI_API_KEY` |
+| `PORT` / `HOST` | 启动端口与监听地址 |
+| `MODEL_TIMEOUT` | 模型调用超时秒数（默认 60） |
+
+优先级：专用变量（QWEN_* / DEEPSEEK_*）> 通用变量（OPENAI_* / MODEL_NAME）> 内置默认值。两个模型可分别指向不同服务商，也可共用同一 OpenAI 兼容端点。
+
+## 运行测试
+
+```bash
+python tests/run_all.py
+```
+
+首次运行会自动创建 `tests/.venv` 并安装依赖。测试分两阶段：
+
+- **Phase A**：无密钥环境下启动真实后端，验证 SSE 流式稳定性、兜底台词、杠精对抗、单端口连通性；
+- **Phase B**：启动本地 mock 大模型端点，验证双模型真实代码路径。
+
+另含业务文件哈希守卫，确保测试不会触碰 `backend/main.py`、`backend/scripts_data.json`、`frontend/index.html`。
+
+## 部署
+
+### ModelScope 创空间（免费推理额度）
+
+平台自动注入 `OPENAI_BASE_URL` 与 `MODEL_NAME` 两个明文变量，令牌需自行添加密文变量 `OPENAI_API_KEY`（魔搭访问令牌，授权"大模型推理"）。免费额度约 2000 次/天；若日志出现 `Model id ... has no provider supported`，说明该模型已轮换下线，把 `MODEL_NAME` 换成列表中的新模型 ID（通常带日期后缀）后重启即可。日志在创空间「设置 → 查看日志」。
+
+### Docker
+
+```bash
+docker build -t jubensha .
+docker run -p 7860:7860 jubensha
+```
+
+## 目录结构
+
+```
+.
+├── app.py                   # 启动入口：单端口同时提供前端页面与 /api/* 接口
+├── backend/
+│   ├── main.py              # FastAPI 后端：双模型调度、SSE 流、记忆与信任算法
+│   ├── scripts_data.json    # 剧本数据：世界观 / NPC 人设 / 时间线 / 线索
+│   └── requirements.txt     # 生产依赖（版本锁定）
+├── frontend/
+│   └── index.html           # 暗黑悬疑风单页前端（原生 JS，零构建）
+├── tests/                   # 联调测试套件，入口 run_all.py
+├── .qoder/agents/           # Qoder 多智能体协作定义（剧本 / 逻辑 / 视觉 / QA）
+├── Dockerfile
+└── requirements.txt         # 云端构建用依赖清单
+```
+
+## 许可
+
+[Apache License 2.0](LICENSE)
