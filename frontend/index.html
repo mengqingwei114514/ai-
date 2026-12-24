@@ -120,6 +120,37 @@ body.busy .npc-card{opacity:.45;pointer-events:none}
   background:linear-gradient(180deg,#d9b23c,#a8841c);border:none;border-radius:8px;
   color:#171204;font-weight:700;padding:8px 26px;cursor:pointer;
 }
+
+/* 存档管理 */
+.new-game-btn{
+  margin-left:auto;background:none;border:1px solid var(--gold-dim);color:var(--gold);
+  border-radius:8px;padding:5px 14px;font-size:12px;letter-spacing:2px;cursor:pointer;
+}
+.new-game-btn:hover{border-color:var(--gold)}
+.save-overlay{
+  position:fixed;inset:0;background:rgba(5,4,10,.88);display:none;
+  align-items:center;justify-content:center;z-index:97;
+}
+.save-panel{
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;
+  width:min(560px,90vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;
+}
+.save-panel-title{
+  padding:14px 18px;font-size:14px;letter-spacing:2px;color:var(--gold);
+  border-bottom:1px solid var(--border);
+}
+#saveList{padding:12px;overflow-y:auto}
+.save-row{
+  display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--border);
+  border-radius:10px;padding:12px 14px;margin-bottom:10px;color:var(--text);cursor:pointer;font-size:13px;
+}
+.save-row:hover{border-color:var(--gold-dim)}
+.save-row.current{border-color:var(--gold)}
+.save-row .meta{color:var(--muted);font-size:11px;margin-top:4px}
+.save-new{
+  display:block;width:100%;background:none;border:1px dashed var(--gold-dim);border-radius:10px;
+  padding:12px;color:var(--gold);cursor:pointer;font-size:13px;letter-spacing:2px;
+}
 @media (max-width:920px){
   main{grid-template-columns:1fr;overflow-y:auto}
   .panel{max-height:none}
@@ -133,6 +164,7 @@ body.busy .npc-card{opacity:.45;pointer-events:none}
 <header>
   <h1 id="worldTitle">雾隐庄园</h1>
   <span class="sub">失控的NPC · 悬疑剧本杀</span>
+  <button id="saveMgrBtn" type="button" class="new-game-btn">存档</button>
 </header>
 <main>
   <aside class="panel npc-panel">
@@ -156,6 +188,12 @@ body.busy .npc-card{opacity:.45;pointer-events:none}
 <div class="init-error" id="initError" style="display:none">
   <div>无法连接后端（GET /api/init 失败）。请确认后端服务已启动。</div>
   <button onclick="location.reload()">重试</button>
+</div>
+<div class="save-overlay" id="saveOverlay" style="display:none">
+  <div class="save-panel">
+    <div class="save-panel-title">◈ 继续案件 / 新开一局</div>
+    <div id="saveList"></div>
+  </div>
 </div>
 <noscript>本页面需要启用 JavaScript。</noscript>
 <script>
@@ -185,14 +223,80 @@ function moodInfo(m){
 }
 
 const $ = id => document.getElementById(id);
+const SAVE_KEY = 'jbs_saves';
+let savesBoot = [];
+try {
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+  if (Array.isArray(raw)) savesBoot = raw;
+} catch (e) { savesBoot = []; }
 const state = {
-  sessionId: 'ui-' + Date.now().toString(36),
+  sessionId: '',
+  saves: savesBoot,
   npcs: [],
   activeNpcId: null,
   busy: false,
   bubbleText: null,
   clueIds: new Set()
 };
+
+/* ---------- 存档 ---------- */
+function persistSaves(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state.saves)); } catch (e) {}
+}
+function findSave(id){ return state.saves.find(s => s.session_id === id) || null; }
+function saveLabel(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function newGame(markLast){
+  state.sessionId = 'ui-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+  state.saves.push({ session_id: state.sessionId, label: '案件 · ' + saveLabel(), clues: 0, updated_at: '' });
+  persistSaves();
+  if (markLast) localStorage.setItem('jbs_last', state.sessionId);
+}
+function touchSave(){
+  const s = findSave(state.sessionId);
+  if (!s) return;
+  s.clues = state.clueIds.size;
+  s.updated_at = saveLabel();
+  persistSaves();
+}
+function showSavePicker(){
+  const overlay = $('saveOverlay');
+  const list = $('saveList');
+  list.textContent = '';
+  for (const s of state.saves){
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'save-row' + (s.session_id === state.sessionId ? ' current' : '');
+    const t = document.createElement('div');
+    t.textContent = '🔍 ' + (s.label || s.session_id) + (s.session_id === state.sessionId ? '（当前）' : '');
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = '已解锁线索 ' + (s.clues || 0) + (s.updated_at ? ' · 最后游玩 ' + s.updated_at : ' · 尚未开始');
+    row.appendChild(t); row.appendChild(m);
+    row.addEventListener('click', () => {
+      localStorage.setItem('jbs_last', s.session_id);
+      location.reload();
+    });
+    list.appendChild(row);
+  }
+  const nb = document.createElement('button');
+  nb.type = 'button';
+  nb.className = 'save-new';
+  nb.textContent = '＋ 新开一局';
+  nb.addEventListener('click', () => { newGame(true); location.reload(); });
+  list.appendChild(nb);
+  overlay.style.display = 'flex';
+}
+function startGame(){
+  const last = localStorage.getItem('jbs_last');
+  if (last && findSave(last)){ state.sessionId = last; init(); return; }
+  if (state.saves.length){ showSavePicker(); return; }
+  newGame(true);
+  init();
+}
 
 /* ---------- 渲染 ---------- */
 function renderNpcs(list){
@@ -310,7 +414,7 @@ function narration(text){
   $('chatLog').appendChild(msg);
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
 }
-function addClue(clue){
+function addClue(clue, silent){
   if (!clue || !clue.id || state.clueIds.has(clue.id)) return;
   state.clueIds.add(clue.id);
   const board = $('clueBoard');
@@ -328,7 +432,7 @@ function addClue(clue){
   board.appendChild(card);
   board.scrollTop = board.scrollHeight;
   setTimeout(() => card.classList.remove('new'), 3600);
-  toast('解锁新线索：' + (clue.title || clue.id));
+  if (!silent) toast('解锁新线索：' + (clue.title || clue.id));
 }
 
 /* ---------- 打字机 ---------- */
@@ -358,6 +462,7 @@ function handleEvent(ev){
     if (ev.npc_state && ev.npc_state.npc_id) updateNpcCard(ev.npc_state);
     if (ev.new_clue && typeof ev.new_clue === 'object' && ev.new_clue.id) addClue(ev.new_clue);
     if (ev.director_event) narration('【导演】' + ev.director_event);
+    touchSave();
   }
 }
 async function consumeSSE(body){
@@ -438,13 +543,16 @@ function currentNpcName(){
 /* ---------- 初始化 ---------- */
 async function init(){
   try {
-    const res = await fetch('/api/init');
+    const res = await fetch('/api/init?session_id=' + encodeURIComponent(state.sessionId || ''));
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const world = data.world || {};
     document.title = (world.title || '雾隐庄园') + ' · 失控的NPC';
     $('worldTitle').textContent = world.title || '雾隐庄园';
     renderNpcs(data.npcs || []);
+    if (Array.isArray(data.unlocked_clues)){
+      for (const clue of data.unlocked_clues) addClue(clue, true);
+    }
     if (world.background || world.player_role){
       narration('【' + (world.player_role || '侦探') + '】' + (world.background || ''));
     }
@@ -474,7 +582,8 @@ function toast(msg){
 }
 
 $('composer').addEventListener('submit', e => { e.preventDefault(); send(); });
-init();
+$('saveMgrBtn').addEventListener('click', showSavePicker);
+startGame();
 </script>
 </body>
 </html>

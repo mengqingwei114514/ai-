@@ -44,6 +44,7 @@ def ensure_venv() -> None:
     print("[setup] 安装/校验依赖: backend/requirements.txt + httpx")
     subprocess.run(
         [str(VENV_PY), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+         "--timeout", "120", "--retries", "5",
          "-r", str(BACKEND / "requirements.txt"), "httpx"],
         check=True,
     )
@@ -90,6 +91,8 @@ def start_backend(port: int, extra_env: dict, logfile: Path) -> subprocess.Popen
     env["no_proxy"] = "*"
     env.update(extra_env)
     env.setdefault("MODEL_TIMEOUT", "10")
+    # 每个阶段独立存档库文件，避免跨阶段/跨轮次残留
+    env.setdefault("GAME_DB_PATH", str(LOGS / f"game_{port}.db"))
     fh = open(logfile, "wb")
     proc = subprocess.Popen(
         [str(VENV_PY), "-m", "uvicorn", "main:app",
@@ -132,6 +135,7 @@ def main() -> int:
     import sse_tests
     import adversarial_tests
     import static_tests
+    import persistence_tests
 
     total_fail = 0
 
@@ -156,6 +160,7 @@ def main() -> int:
                 base_a,
                 start_cmd=f"cd backend && {VENV_PY} -m uvicorn main:app --host 0.0.0.0 --port {PORT_A}（魔搭创空间部署用 PORT 环境变量 + python main.py）",
             )
+            total_fail += persistence_tests.run(base_a)
     finally:
         stop_backend(proc_a, fh_a)
     print("[info] Phase A 后端日志片段：")
@@ -184,6 +189,9 @@ def main() -> int:
             print(f"[info] 后端 B 就绪: {base_b}（双模型指向本地 mock）")
             import mock_path_tests
             total_fail += mock_path_tests.run(base_b, mock)
+            total_fail += persistence_tests.run(
+                base_b, expect_judge=True, db_path=str(LOGS / f"game_{PORT_B}.db")
+            )
     finally:
         stop_backend(proc_b, fh_b)
         mock.stop()

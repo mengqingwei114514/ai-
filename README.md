@@ -58,8 +58,18 @@ cp backend/.env.example backend/.env   # .env 已被 .gitignore 排除，不会�
 | `MODELSCOPE_API_TOKEN` / `MODELSCOPE_API_KEY` / `MODELSCOPE_SDK_TOKEN` | 令牌备选变量名，优先级低于 `OPENAI_API_KEY` |
 | `PORT` / `HOST` | 启动端口与监听地址 |
 | `MODEL_TIMEOUT` | 模型调用超时秒数（默认 60） |
+| `GAME_DB_PATH` | 本地存档数据库文件路径（默认 `backend/game.db`） |
+| `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | 云存档：两者都配置时自动改用 Turso 云数据库，替代本地 SQLite |
 
 优先级：专用变量（QWEN_* / DEEPSEEK_*）> 通用变量（OPENAI_* / MODEL_NAME）> 内置默认值。两个模型可分别指向不同服务商，也可共用同一 OpenAI 兼容端点。
+
+## 存档系统
+
+每轮对话结束后自动把玩家状态（各 NPC 信任/戒备/情绪、已解锁线索、对话记忆）落库；同一浏览器再次进入自动续档，点右上角「存档」可切换存档或新开一局（每局一行，互不影响）。
+
+- **默认本地 SQLite**：数据保存在 `backend/game.db`，可用 `GAME_DB_PATH` 改路径，`*.db` 已被 .gitignore 排除；
+- **云部署持久化**：创空间等容器平台的本地文件在重启后会丢失，配置 `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` 后自动切换 Turso 云数据库（SQLite 兼容），存档不随容器重启丢失。Turso 驱动 `libsql-experimental` 仅发布 Linux/macOS 版本，云端（Linux 容器）会自动安装；Windows 本地开发无需安装，自动使用本地 SQLite；
+- **存档接口**：`GET /api/init?session_id=...` 返回该存档的当前状态与已解锁线索，`GET /api/saves?ids=...` 返回存档概要。
 
 ## 运行测试
 
@@ -94,6 +104,7 @@ docker run -p 7860:7860 jubensha
 ├── app.py                   # 启动入口：单端口同时提供前端页面与 /api/* 接口
 ├── backend/
 │   ├── main.py              # FastAPI 后端：双模型调度、SSE 流、记忆与信任算法
+│   ├── db.py                # 存档持久化：本地 SQLite / Turso 云数据库
 │   ├── scripts_data.json    # 剧本数据：世界观 / NPC 人设 / 时间线 / 线索
 │   └── requirements.txt     # 生产依赖（版本锁定）
 ├── frontend/

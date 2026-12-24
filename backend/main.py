@@ -55,6 +55,12 @@ SCRIPT_DATA_PATH = BACKEND_DIR / "scripts_data.json"
 ENV_PATH = BACKEND_DIR / ".env"
 FRONTEND_DIR = PROJECT_DIR / "frontend"
 
+# 存档持久化层（backend/db.py）：本地 SQLite 或 Turso 云数据库
+try:
+    from . import db  # 包方式运行（app.py → backend.main）
+except ImportError:  # 单文件方式运行（uvicorn main:app，工作目录为 backend/）
+    import db
+
 # ---------------------------------------------------------------------------
 # 配置加载（python-dotenv 读取 backend/.env，密钥禁止硬编码）
 # ---------------------------------------------------------------------------
@@ -191,6 +197,23 @@ class SessionState:
     unlocked_clues: List[str] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "npc_states": self.npc_states,
+            "unlocked_clues": self.unlocked_clues,
+            "history": self.history,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Optional[Dict[str, Any]]) -> "SessionState":
+        if not isinstance(data, dict):
+            return cls()
+        return cls(
+            history=list(data.get("history") or []),
+            npc_states=dict(data.get("npc_states") or {}),
+            unlocked_clues=list(data.get("unlocked_clues") or []),
+        )
+
 
 SESSIONS: Dict[str, SessionState] = {}
 SESSIONS_GUARD = asyncio.Lock()
@@ -218,7 +241,12 @@ async def _get_session(session_id: str) -> SessionState:
     async with SESSIONS_GUARD:
         session = SESSIONS.get(session_id)
         if session is None:
-            session = SessionState()
+            try:
+                restored = db.load_session(session_id)
+            except Exception as exc:
+                logger.warning("读取存档失败（%s），按新会话处理: %s", session_id, exc)
+                restored = None
+            session = SessionState.from_dict(restored)
             SESSIONS[session_id] = session
         return session
 
@@ -688,6 +716,13 @@ async def api_chat(req: ChatRequest) -> StreamingResponse:
                             "npc_reply": full_text,
                         }
                     )
+            # 每轮对话结束落库；失败只记日志，不中断游戏
+            async with session.lock:
+                snapshot = session.to_dict()
+            try:
+                db.save_session(req.session_id, snapshot)
+            except Exception as exc:
+                logger.warning("存档失败（%s）: %s", req.session_id, exc)
             yield _sse({"type": "meta_update", **meta})
         finally:
             if judge_task is not None and not judge_task.done():
@@ -705,22 +740,55 @@ async def api_chat(req: ChatRequest) -> StreamingResponse:
 
 
 @app.get("/api/init")
-async def api_init() -> Dict[str, Any]:
-    """返回世界观与所有 NPC 初始状态；不泄漏 core_secret 与任何时间线。"""
+async def api_init(session_id: str = "") -> Dict[str, Any]:
+    """返回世界观与所有 NPC 状态；不泄漏 core_secret 与任何时间线。
+
+    携带 session_id 时返回该存档的当前状态（信任/戒备/情绪）与已解锁线索，
+    用于玩家再次进入时续档；不带时返回剧本初始状态。
+    """
+    session = None
+    if session_id:
+        session = await _get_session(session_id)
     npcs: List[Dict[str, Any]] = []
     for n in NPC_LIST:
+        base = _initial_npc_state(n)
+        if session is not None:
+            base = session.npc_states.get(n.get("npc_id"), base)
         npcs.append(
             {
                 "npc_id": n.get("npc_id", ""),
                 "name": n.get("name", ""),
                 "role": n.get("role", ""),
                 "personality": n.get("personality", ""),
-                "trust_score": _clamp_score(n.get("trust_score"), 50),
-                "suspicion_score": _clamp_score(n.get("suspicion_score"), 50),
-                "mood_expression": "neutral",
+                "trust_score": base.get("trust_score"),
+                "suspicion_score": base.get("suspicion_score"),
+                "mood_expression": base.get("mood_expression"),
             }
         )
-    return {"world": WORLD, "npcs": npcs}
+    unlocked: List[Dict[str, Any]] = []
+    if session is not None:
+        async with session.lock:
+            for cid in session.unlocked_clues:
+                clue = CLUE_BY_ID.get(cid)
+                if clue:
+                    unlocked.append(
+                        {"id": cid, "title": clue.get("title", ""), "description": clue.get("description", "")}
+                    )
+    result: Dict[str, Any] = {"world": WORLD, "npcs": npcs}
+    if session_id:
+        result["unlocked_clues"] = unlocked
+    return result
+
+
+@app.get("/api/saves")
+async def api_saves(ids: str = "") -> Dict[str, Any]:
+    """返回指定存档的概要（线索数与更新时间）；ids 为逗号分隔的 session_id 列表。"""
+    try:
+        saves = db.list_saves([i.strip() for i in ids.split(",")])
+    except Exception as exc:
+        logger.warning("读取存档概要失败: %s", exc)
+        saves = []
+    return {"saves": saves}
 
 
 @app.get("/api/clues")

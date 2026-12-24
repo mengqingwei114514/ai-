@@ -4,3 +4,7 @@ uvicorn==0.54.0
 openai==3.57.0
 pydantic==2.14.4
 python-dotenv==1.2.4
+
+# 云存档（可选）：配置 TURSO_DATABASE_URL + TURSO_AUTH_TOKEN 时自动启用 Turso。
+# 该包仅发布 Linux/macOS wheel；Windows 本地开发自动跳过（用本地 SQLite）。
+libsql-experimental; platform_system != "Windows"

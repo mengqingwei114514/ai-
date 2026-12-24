@@ -15,3 +15,6 @@ venv/
 tests/.venv/
 tests/logs/
 *.log
+
+# 本地存档数据库
+*.db
