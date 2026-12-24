@@ -15,6 +15,8 @@ models: #关联模型
 - Qwen/Qwen3.5-35B-A3B
 - deepseek-ai/DeepSeek-V4.1-Flash-1017
 license: Apache License 2.0
+sdk: docker #创空间按根目录 Dockerfile 构建
+app_port: 7860 #容器服务端口（创空间固定 7860）
 ---
 
 # 雾隐庄园 · 失控的NPC
@@ -60,6 +62,8 @@ cp backend/.env.example backend/.env   # .env 已被 .gitignore 排除，不会�
 | `MODEL_TIMEOUT` | 模型调用超时秒数（默认 60） |
 | `GAME_DB_PATH` | 本地存档数据库文件路径（默认 `backend/game.db`） |
 | `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | 云存档：两者都配置时自动改用 Turso 云数据库，替代本地 SQLite |
+| `TURSO_HTTP_TIMEOUT` | Turso HTTP 回退路径的请求超时秒数（默认 15） |
+| `MEMORY_TURNS` | 注入 prompt 的最近对话轮数（默认 10） |
 
 优先级：专用变量（QWEN_* / DEEPSEEK_*）> 通用变量（OPENAI_* / MODEL_NAME）> 内置默认值。两个模型可分别指向不同服务商，也可共用同一 OpenAI 兼容端点。
 
@@ -67,9 +71,16 @@ cp backend/.env.example backend/.env   # .env 已被 .gitignore 排除，不会�
 
 每轮对话结束后自动把玩家状态（各 NPC 信任/戒备/情绪、已解锁线索、对话记忆）落库；同一浏览器再次进入自动续档，点右上角「存档」可切换存档或新开一局（每局一行，互不影响）。
 
-- **默认本地 SQLite**：数据保存在 `backend/game.db`，可用 `GAME_DB_PATH` 改路径，`*.db` 已被 .gitignore 排除；
-- **云部署持久化**：创空间等容器平台的本地文件在重启后会丢失，配置 `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` 后自动切换 Turso 云数据库（SQLite 兼容），存档不随容器重启丢失。Turso 驱动 `libsql-experimental` 仅发布 Linux/macOS 版本，云端（Linux 容器）会自动安装；Windows 本地开发无需安装，自动使用本地 SQLite；
+存档后端按三级自动选择，任何一级失败都降级而不中断游戏：
+
+1. **Turso 原生驱动**（`libsql-experimental`）：配置 `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` 后优先使用，性能最好；
+2. **Turso HTTP API**（`/v2/pipeline`）：驱动缺失或连接失败时自动接管，**只用 Python 标准库，零第三方依赖**。该驱动只发布 x86_64 manylinux / macOS wheel，容器架构或 Python 版本不匹配时装不上——有了这条回退路径，云存档不再依赖它；
+3. **本地 SQLite**：云存档完全不可用时兜底，数据在 `backend/game.db`（可用 `GAME_DB_PATH` 改路径，`*.db` 已被 .gitignore 排除）。容器平台上该文件重启即丢失，日志会明确告警。
+
+首次连接自动执行 `CREATE TABLE IF NOT EXISTS`，**无需在 Turso 控制台手工建表**。
+
 - **存档接口**：`GET /api/init?session_id=...` 返回该存档的当前状态与已解锁线索，`GET /api/saves?ids=...` 返回存档概要。
+- **部署自检**：`GET /api/health` 返回当前存档后端、云配置是否就绪、两个模型的密钥/SDK 就绪情况与剧本加载数量（不返回任何密钥）。线上排查「存档不生效」「NPC 只说兜底台词」时先看这个端点。
 
 ## 运行测试
 
@@ -79,8 +90,10 @@ python tests/run_all.py
 
 首次运行会自动创建 `tests/.venv` 并安装依赖。测试分两阶段：
 
-- **Phase A**：无密钥环境下启动真实后端，验证 SSE 流式稳定性、兜底台词、杠精对抗、单端口连通性；
+- **Phase A**：无密钥环境下启动真实后端，验证 SSE 流式稳定性、兜底台词、杠精对抗、单端口连通性、存档持久化与 `/api/health`；
 - **Phase B**：启动本地 mock 大模型端点，验证双模型真实代码路径。
+
+另含云存档专项（`tests/turso_http_tests.py`）：用本地 mock Turso `/v2/pipeline` 端点验证「缺驱动自动走 HTTP、首次连接自动建表、读写往返与参数绑定」，以及鉴权失败／端点不可达时降级本地 SQLite 仍可读写的完整链路。
 
 另含业务文件哈希守卫，确保测试不会触碰 `backend/main.py`、`backend/scripts_data.json`、`frontend/index.html`。
 

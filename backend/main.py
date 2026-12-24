@@ -55,7 +55,8 @@ SCRIPT_DATA_PATH = BACKEND_DIR / "scripts_data.json"
 ENV_PATH = BACKEND_DIR / ".env"
 FRONTEND_DIR = PROJECT_DIR / "frontend"
 
-# 存档持久化层（backend/db.py）：本地 SQLite 或 Turso 云数据库
+# 存档持久化层（backend/db.py）：Turso 原生驱动 → Turso HTTP API → 本地 SQLite 三级降级。
+# db 在首次连接时才读取环境变量，因此此处早于 load_dotenv 导入也不会丢失 .env 配置。
 try:
     from . import db  # 包方式运行（app.py → backend.main）
 except ImportError:  # 单文件方式运行（uvicorn main:app，工作目录为 backend/）
@@ -778,6 +779,49 @@ async def api_init(session_id: str = "") -> Dict[str, Any]:
     if session_id:
         result["unlocked_clues"] = unlocked
     return result
+
+
+@app.get("/api/health")
+async def api_health() -> Dict[str, Any]:
+    """只读诊断端点：存档后端、模型配置就绪情况、剧本加载状态。
+
+    不返回任何密钥；用于创空间等云部署上快速定位「存档不生效／模型走兜底」问题。
+    """
+    storage: Dict[str, Any] = {
+        "backend": db.backend_name(),
+        "cloud_configured": bool(os.getenv("TURSO_DATABASE_URL") and os.getenv("TURSO_AUTH_TOKEN")),
+        "ok": True,
+        "error": None,
+    }
+    try:
+        db.ping()
+        storage["backend"] = db.backend_name()
+    except Exception as exc:
+        storage["ok"] = False
+        storage["error"] = str(exc)[:200]
+    return {
+        "status": "ok",
+        "storage": storage,
+        "models": {
+            "actor": {
+                "model": QWEN_MODEL,
+                "base_url": QWEN_BASE_URL,
+                "key_ready": bool(QWEN_API_KEY),
+                "sdk_available": OPENAI_AVAILABLE,
+            },
+            "judge": {
+                "model": DEEPSEEK_MODEL,
+                "base_url": DEEPSEEK_BASE_URL,
+                "key_ready": bool(DEEPSEEK_API_KEY),
+                "sdk_available": OPENAI_AVAILABLE,
+            },
+        },
+        "script": {
+            "title": WORLD.get("title", ""),
+            "npc_count": len(NPC_LIST),
+            "clue_count": len(CLUE_LIST),
+        },
+    }
 
 
 @app.get("/api/saves")

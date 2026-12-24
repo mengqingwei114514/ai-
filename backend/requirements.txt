@@ -1,10 +1,12 @@
-# 生产依赖（版本锁定为测试套件实测通过版本，见 tests/.venv）
+# Production deps. Versions pinned to the ones verified by tests/run_all.py.
+# Keep this file ASCII-only (see the root requirements.txt for the reason).
 fastapi==0.165.0
 uvicorn==0.54.0
 openai==3.57.0
 pydantic==2.14.4
 python-dotenv==1.2.4
 
-# 云存档（可选）：配置 TURSO_DATABASE_URL + TURSO_AUTH_TOKEN 时自动启用 Turso。
-# 该包仅发布 Linux/macOS wheel；Windows 本地开发自动跳过（用本地 SQLite）。
-libsql-experimental; platform_system != "Windows"
+# Cloud saves: set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN to enable Turso.
+# libsql-experimental is optional (x86_64 manylinux / macOS wheels only) and
+# intentionally not listed; backend/db.py uses the Turso HTTP API without it.
+# Optional manual install: pip install libsql-experimental

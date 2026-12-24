@@ -91,8 +91,18 @@ def start_backend(port: int, extra_env: dict, logfile: Path) -> subprocess.Popen
     env["no_proxy"] = "*"
     env.update(extra_env)
     env.setdefault("MODEL_TIMEOUT", "10")
-    # 每个阶段独立存档库文件，避免跨阶段/跨轮次残留
-    env.setdefault("GAME_DB_PATH", str(LOGS / f"game_{port}.db"))
+    # 每个阶段独立且全新的存档库：固定 session_id（如 seq-1）会续档，
+    # 上一轮残留的已解锁线索会污染「首次解锁」「裁判候选池」等断言。
+    env.pop("GAME_DB_PATH", None)
+    if "GAME_DB_PATH" in extra_env:
+        env["GAME_DB_PATH"] = extra_env["GAME_DB_PATH"]  # 显式指定则尊重外部库，不清理
+    else:
+        db_path = LOGS / f"game_{port}.db"
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            stale = Path(str(db_path) + suffix)
+            if stale.exists():
+                stale.unlink()
+        env["GAME_DB_PATH"] = str(db_path)
     fh = open(logfile, "wb")
     proc = subprocess.Popen(
         [str(VENV_PY), "-m", "uvicorn", "main:app",
@@ -136,6 +146,7 @@ def main() -> int:
     import adversarial_tests
     import static_tests
     import persistence_tests
+    import turso_http_tests
 
     total_fail = 0
 
@@ -161,6 +172,7 @@ def main() -> int:
                 start_cmd=f"cd backend && {VENV_PY} -m uvicorn main:app --host 0.0.0.0 --port {PORT_A}（魔搭创空间部署用 PORT 环境变量 + python main.py）",
             )
             total_fail += persistence_tests.run(base_a)
+            total_fail += turso_http_tests.run(base_a, LOGS)
     finally:
         stop_backend(proc_a, fh_a)
     print("[info] Phase A 后端日志片段：")
