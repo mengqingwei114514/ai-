@@ -178,7 +178,14 @@
     if (msg.type === 'room_snapshot') {
       const prevPhase = tt.snapshot ? tt.snapshot.phase : '';
       tt.snapshot = msg.snapshot;
-      if (tt.snapshot.phase === 'reveal' && prevPhase !== 'reveal') {
+      if (tt.snapshot.phase === 'lobby' && prevPhase !== 'lobby') {
+        tt.showRevealModal = false;
+        tt.showScriptModal = false;
+        tt.activeChannel = 'public';
+        tt.unreadChannels.clear();
+        tt.streams = {};
+        tt.lastSearchNote = '';
+      } else if (tt.snapshot.phase === 'reveal' && prevPhase !== 'reveal') {
         tt.showRevealModal = true;
       }
       render();
@@ -419,6 +426,16 @@
       const revBtn = el('button', 'tt-btn tt-btn-sm', '🔍 查看真相与AI心路');
       revBtn.addEventListener('click', () => { tt.showRevealModal = true; render(); });
       topbar.appendChild(revBtn);
+
+      const againBtn = el('button', 'tt-btn tt-btn-sm', isHost ? '🔄 再来一局' : '🔄 另开新局');
+      againBtn.addEventListener('click', () => {
+        if (isHost) { sendWS({ type: 'reset_room' }); } else { leaveRoom(false); }
+      });
+      topbar.appendChild(againBtn);
+
+      const endBtn = el('button', 'tt-btn-ghost tt-btn-sm', '🚪 结束本局');
+      endBtn.addEventListener('click', () => leaveRoom(false));
+      topbar.appendChild(endBtn);
     } else if (isHost) {
       const nextBtn = el('button', 'tt-btn-ghost tt-btn-sm', '⏭ 推进下一阶段');
       nextBtn.addEventListener('click', () => sendWS({ type: 'advance_phase' }));
@@ -763,8 +780,57 @@
     body.appendChild(el('h4', '', '个人任务'));
     for (const g of ms.side_goals || []) body.appendChild(el('div', '', '• ' + g));
     modal.appendChild(body);
+
+    const isHost = snap.host_player_id === tt.playerId;
+    const foot = el('div', 'tt-modal-foot');
+    const closeFoot = el('button', 'tt-btn-ghost', '关闭弹窗继续复盘聊天');
+    closeFoot.addEventListener('click', () => { tt.showRevealModal = false; render(); });
+    const endBtn = el('button', 'tt-btn-ghost', '🚪 结束游戏');
+    endBtn.addEventListener('click', () => leaveRoom(false));
+    const againBtn = el('button', 'tt-btn', isHost ? '🔄 再来一局（重开本房）' : '🔄 另开新局');
+    againBtn.addEventListener('click', () => {
+      if (isHost) {
+        sendWS({ type: 'reset_room' });
+      } else {
+        leaveRoom(false);
+      }
+    });
+    foot.appendChild(closeFoot);
+    foot.appendChild(endBtn);
+    foot.appendChild(againBtn);
+    modal.appendChild(foot);
+
     bg.appendChild(modal);
     return bg;
+  }
+
+  function leaveRoom(backToSolo) {
+    clearInterval(tt.pingTimer);
+    clearInterval(tt.tickTimer);
+    const oldWs = tt.ws;
+    tt.ws = null;
+    if (oldWs) { try { oldWs.close(); } catch (e) {} }
+    if (tt.roomId) {
+      try { localStorage.removeItem(authKey(tt.roomId)); } catch (e) {}
+    }
+    try { localStorage.removeItem('tt_last_room'); } catch (e) {}
+    tt.roomId = '';
+    tt.roleId = '';
+    tt.token = '';
+    tt.snapshot = null;
+    tt.lobbyData = null;
+    tt.showRevealModal = false;
+    tt.showScriptModal = false;
+    tt.activeChannel = 'public';
+    tt.unreadChannels.clear();
+    tt.streams = {};
+    tt.lastSearchNote = '';
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    if (backToSolo) {
+      setTabletopMode(false);
+    } else {
+      render();
+    }
   }
 
   function renderRevealModal(snap) {
@@ -819,8 +885,57 @@
       body.appendChild(card);
     }
     modal.appendChild(body);
+
+    const isHost = snap.host_player_id === tt.playerId;
+    const foot = el('div', 'tt-modal-foot');
+    const closeFoot = el('button', 'tt-btn-ghost', '关闭弹窗继续复盘聊天');
+    closeFoot.addEventListener('click', () => { tt.showRevealModal = false; render(); });
+    const endBtn = el('button', 'tt-btn-ghost', '🚪 结束游戏');
+    endBtn.addEventListener('click', () => leaveRoom(false));
+    const againBtn = el('button', 'tt-btn', isHost ? '🔄 再来一局（重开本房）' : '🔄 另开新局');
+    againBtn.addEventListener('click', () => {
+      if (isHost) {
+        sendWS({ type: 'reset_room' });
+      } else {
+        leaveRoom(false);
+      }
+    });
+    foot.appendChild(closeFoot);
+    foot.appendChild(endBtn);
+    foot.appendChild(againBtn);
+    modal.appendChild(foot);
+
     bg.appendChild(modal);
     return bg;
+  }
+
+  function leaveRoom(backToSolo) {
+    clearInterval(tt.pingTimer);
+    clearInterval(tt.tickTimer);
+    const oldWs = tt.ws;
+    tt.ws = null;
+    if (oldWs) { try { oldWs.close(); } catch (e) {} }
+    if (tt.roomId) {
+      try { localStorage.removeItem(authKey(tt.roomId)); } catch (e) {}
+    }
+    try { localStorage.removeItem('tt_last_room'); } catch (e) {}
+    tt.roomId = '';
+    tt.roleId = '';
+    tt.token = '';
+    tt.snapshot = null;
+    tt.lobbyData = null;
+    tt.showRevealModal = false;
+    tt.showScriptModal = false;
+    tt.activeChannel = 'public';
+    tt.unreadChannels.clear();
+    tt.streams = {};
+    tt.lastSearchNote = '';
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    if (backToSolo) {
+      setTabletopMode(false);
+    } else {
+      render();
+    }
   }
 
   function dmName(a, b) {

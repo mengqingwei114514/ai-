@@ -178,6 +178,8 @@ def create_tabletop_router(manager: TabletopManager) -> APIRouter:
                             str(data.get("target_role_id") or ""),
                             bool(data.get("enable_ai", True)),
                         )
+                    elif action == "reset_room":
+                        await manager.reset_room(room.room_id, role_id)
                     else:
                         await ws.send_json({"type": "error", "message": f"未知指令: {action}"})
                 except (ValueError, PermissionError, KeyError) as exc:

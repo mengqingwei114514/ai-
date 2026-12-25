@@ -761,6 +761,39 @@ class TabletopManager:
             f"{roles[target_role_id]['name']} 已切换为 {'AI 推理托管' if enable_ai else '真人控制'}。",
         )
 
+    async def reset_room(self, room_id: str, actor_role_id: str) -> None:
+        """房主触发再来一局：保留当前房间码与 4 席位归属，清空线索/对话/投票/AI 推理并回到 lobby。"""
+        room = await self.get_room(room_id)
+        if room is None:
+            raise KeyError("房间不存在")
+        async with room.lock:
+            actor = room.players.get(actor_role_id)
+            if not actor or actor.get("player_id") != room.host_player_id:
+                raise PermissionError("仅房主可以重开一局")
+            if room.timer_task and not room.timer_task.done():
+                room.timer_task.cancel()
+            room.timer_task = None
+            room.phase = "lobby"
+            room.act = 1
+            room.deadline_at = 0.0
+            room.intro_done = []
+            room.evidence = {}
+            room.messages = []
+            room.beliefs = {}
+            room.ai_proactive_used = {}
+            room.ai_busy_roles = set()
+            room.last_human_chat_ts = {}
+            room.version += 1
+            for p in room.players.values():
+                p["ap_left"] = 0
+                p["vote_target"] = ""
+                p["vote_reason"] = ""
+            try:
+                db.reset_room_data(room.room_id, room.version)
+            except Exception as exc:
+                logger.warning("重置房间数据库失败: %s", exc)
+        await self._broadcast_snapshots(room)
+
     # ------------------------------------------------------------------
     # 阶段流转与 AI 导演编排
     # ------------------------------------------------------------------

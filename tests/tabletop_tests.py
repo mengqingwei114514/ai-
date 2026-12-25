@@ -219,10 +219,24 @@ async def _run_ws_flow(base: str, r: Results, expect_mock: bool = False, mock=No
         r.check("复盘数据包含 4 票明细与真凶 role_lily", len(rev.get("votes", [])) == 4 and rev.get("culprit_role_id") == "role_lily")
         r.check("复盘数据包含 AI 内心推理账本 ai_beliefs", "role_lily" in (rev.get("ai_beliefs") or {}) and "role_vincent" in (rev.get("ai_beliefs") or {}))
 
+        # 非房主不能重开，房主点击再来一局重置回 lobby
+        await ws_john.send(json.dumps({"type": "reset_room"}))
+        non_host_denied = False
+        try:
+            await _recv_until(ws_john, lambda m: False, timeout=3.0)
+        except RuntimeError as exc:
+            non_host_denied = "仅房主" in str(exc)
+        r.check("非房主不能执行 reset_room", non_host_denied)
+
+        await ws_det.send(json.dumps({"type": "reset_room"}))
+        snap_reset = await _wait_phase(ws_det, "lobby", timeout=10.0)
+        r.check("房主再来一局重置房间回到 lobby 且清空线索消息",
+                snap_reset["phase"] == "lobby" and not snap_reset["evidence"] and not snap_reset["messages"])
+
     # 4. 断线重连 rejoin 验证
     with httpx.Client(base_url=base, timeout=20, trust_env=False) as client:
         rej = client.post(f"/api/tabletop/rooms/{room_id}/rejoin", json={"token": john_token})
-        r.check("老管家约翰断线重连 rejoin 成功", rej.status_code == 200 and rej.json()["snapshot"]["phase"] == "reveal")
+        r.check("老管家约翰断线重连 rejoin 成功", rej.status_code == 200 and rej.json()["snapshot"]["phase"] == "lobby")
 
 
 def run(base: str, expect_mock: bool = False, mock=None) -> int:

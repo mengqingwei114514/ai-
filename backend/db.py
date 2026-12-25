@@ -609,3 +609,23 @@ def load_room_full(room_id: str) -> Optional[Dict[str, Any]]:
         "messages": messages,
         "beliefs": beliefs,
     }
+
+
+def reset_room_data(room_id: str, version: int) -> None:
+    """清空房间历史线索、聊天、AI 推理与投票，保留玩家席位并重置为 lobby。"""
+    conn = _connect()
+    now_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    with _lock:
+        conn.execute("DELETE FROM room_evidence WHERE room_id = ?", (room_id,))
+        conn.execute("DELETE FROM room_messages WHERE room_id = ?", (room_id,))
+        conn.execute("DELETE FROM ai_beliefs WHERE room_id = ?", (room_id,))
+        conn.execute(
+            "UPDATE room_players SET ap_left = 0, vote_target = '', vote_reason = '' WHERE room_id = ?",
+            (room_id,),
+        )
+        conn.execute(
+            "UPDATE rooms SET phase = 'lobby', act = 1, deadline_at = 0.0, intro_done = '[]', "
+            "version = ?, updated_at = ? WHERE room_id = ?",
+            (int(version), now_str, room_id),
+        )
+        conn.commit()
