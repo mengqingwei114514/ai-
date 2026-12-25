@@ -147,6 +147,7 @@ def main() -> int:
     import static_tests
     import persistence_tests
     import turso_http_tests
+    import tabletop_tests
 
     total_fail = 0
 
@@ -173,6 +174,7 @@ def main() -> int:
             )
             total_fail += persistence_tests.run(base_a)
             total_fail += turso_http_tests.run(base_a, LOGS)
+            total_fail += tabletop_tests.run(base_a, expect_mock=False)
     finally:
         stop_backend(proc_a, fh_a)
     print("[info] Phase A 后端日志片段：")
@@ -188,8 +190,10 @@ def main() -> int:
     proc_b, fh_b = start_backend(PORT_B, {
         "QWEN_BASE_URL": f"http://127.0.0.1:{MOCK_PORT}/v1",
         "QWEN_API_KEY": "mock-qwen-key",
+        "QWEN_MODEL": "qwen4-max",
         "DEEPSEEK_BASE_URL": f"http://127.0.0.1:{MOCK_PORT}/v1",
         "DEEPSEEK_API_KEY": "mock-deepseek-key",
+        "DEEPSEEK_MODEL": "deepseek-v4-pro",
     }, LOGS / "backend_b.log")
     base_b = f"http://127.0.0.1:{PORT_B}"
     try:
@@ -204,6 +208,7 @@ def main() -> int:
             total_fail += persistence_tests.run(
                 base_b, expect_judge=True, db_path=str(LOGS / f"game_{PORT_B}.db")
             )
+            total_fail += tabletop_tests.run(base_b, expect_mock=True, mock=mock)
     finally:
         stop_backend(proc_b, fh_b)
         mock.stop()

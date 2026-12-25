@@ -2,6 +2,7 @@
 # Keep this file ASCII-only (see the root requirements.txt for the reason).
 fastapi==0.165.0
 uvicorn==0.54.0
+websockets==17.4
 openai==3.57.0
 pydantic==2.14.4
 python-dotenv==1.2.4

@@ -3,6 +3,7 @@
 # and non-ASCII comments can break pip's requirements parsing.
 fastapi==0.165.0
 uvicorn==0.54.0
+websockets==17.4
 openai==3.57.0
 pydantic==2.14.4
 python-dotenv==1.2.4

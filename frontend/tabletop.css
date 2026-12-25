@@ -1,0 +1,119 @@
+/* 四人实体本联机桌游模式样式 */
+.tt-root{
+  flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 14px;gap:12px;overflow:hidden;
+}
+.tt-lobby{
+  margin:auto;width:min(940px,96vw);max-height:100%;overflow-y:auto;
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;
+}
+.tt-lobby h2{color:var(--gold);font-family:Georgia,serif;letter-spacing:2px;margin-bottom:6px;font-size:20px}
+.tt-lobby-desc{color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:16px}
+.tt-join-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.tt-input{
+  background:#0a0812;border:1px solid var(--border);border-radius:8px;color:var(--text);
+  padding:8px 12px;font-size:13px;outline:none;
+}
+.tt-input:focus{border-color:var(--gold-dim)}
+.tt-btn{
+  background:linear-gradient(180deg,#d9b23c,#a8841c);border:none;border-radius:8px;
+  color:#171204;font-weight:700;padding:8px 16px;font-size:13px;cursor:pointer;letter-spacing:1px;
+}
+.tt-btn:disabled{opacity:.45;cursor:not-allowed}
+.tt-btn-ghost{
+  background:none;border:1px solid var(--gold-dim);color:var(--gold);border-radius:8px;
+  padding:7px 14px;font-size:12px;cursor:pointer;
+}
+.tt-btn-ghost:hover{border-color:var(--gold)}
+.tt-btn-sm{padding:4px 10px;font-size:11px;border-radius:6px}
+.tt-role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.tt-role-card{
+  background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.tt-role-card.mine{border-color:var(--gold);box-shadow:0 0 14px rgba(201,162,39,.25)}
+.tt-role-top{display:flex;gap:10px;align-items:center}
+.tt-role-top .portrait{width:50px;height:50px;flex:0 0 50px}
+.tt-role-title{font-weight:700;font-size:14px;color:var(--text)}
+.tt-role-sub{font-size:11px;color:var(--gold)}
+.tt-role-bio{font-size:12px;color:var(--muted);line-height:1.5;flex:1}
+.tt-badge{
+  display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;
+  background:#2a2140;color:var(--text);border:1px solid var(--border);
+}
+.tt-badge.gold{background:rgba(201,162,39,.15);color:var(--gold);border-color:var(--gold-dim)}
+.tt-badge.red{background:rgba(192,57,43,.2);color:#e88d82;border-color:#7c1f16}
+.tt-badge.green{background:rgba(46,160,67,.18);color:#8ce09a;border-color:#266b34}
+
+/* 桌游主工作台 */
+.tt-topbar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 14px;
+  background:var(--panel);border:1px solid var(--border);border-radius:10px;flex:0 0 auto;
+}
+.tt-room-code{font-family:Consolas,monospace;font-size:15px;color:var(--gold);font-weight:700;letter-spacing:2px}
+.tt-timer{font-variant-numeric:tabular-nums;font-size:13px;color:var(--text);margin-left:auto}
+.tt-grid{
+  flex:1;min-height:0;display:grid;grid-template-columns:260px 1fr 310px;gap:12px;
+}
+.tt-seat{
+  background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;
+}
+.tt-seat.mine{border-color:var(--gold)}
+.tt-seat-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.tt-seat-head .portrait{width:42px;height:42px;flex:0 0 42px}
+.tt-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;background:#666}
+.tt-dot.on{background:#3fb950}
+.tt-seat-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+
+.tt-phase-box{
+  padding:10px 14px;background:#130f1e;border-bottom:1px solid var(--border);font-size:12px;line-height:1.55;
+}
+.tt-loc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.tt-loc-card{
+  background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.tt-tabs{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap;background:#141020}
+.tt-tab{
+  background:none;border:1px solid var(--border);color:var(--muted);border-radius:999px;
+  padding:4px 12px;font-size:12px;cursor:pointer;
+}
+.tt-tab.active{border-color:var(--gold);color:var(--gold);background:rgba(201,162,39,.1)}
+.tt-chips{display:flex;gap:6px;padding:6px 12px 0;flex-wrap:wrap}
+.tt-chip{
+  background:#1c162c;border:1px solid var(--border);color:var(--muted);border-radius:6px;
+  padding:2px 8px;font-size:11px;cursor:pointer;
+}
+.tt-chip:hover{color:var(--gold);border-color:var(--gold-dim)}
+
+.tt-ev-card{
+  background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;
+}
+.tt-ev-card.private{border-style:dashed;border-color:var(--gold-dim)}
+.tt-ev-title{font-size:13px;font-weight:700;color:var(--gold);margin-bottom:4px}
+.tt-ev-desc{font-size:12px;color:var(--text);line-height:1.55;margin-bottom:6px}
+.tt-ev-meta{font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+.tt-vote-box{
+  background:#1d152a;border:1px solid var(--gold-dim);border-radius:10px;padding:10px;margin-bottom:10px;
+}
+.tt-modal-bg{
+  position:fixed;inset:0;background:rgba(5,4,10,.88);display:flex;align-items:center;
+  justify-content:center;z-index:110;padding:16px;
+}
+.tt-modal{
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;
+  width:min(780px,96vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;
+}
+.tt-modal-head{
+  padding:12px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;
+  align-items:center;color:var(--gold);font-weight:700;
+}
+.tt-modal-body{padding:16px;overflow-y:auto;line-height:1.65;font-size:13px}
+.tt-belief-card{
+  background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px;
+}
+
+@media (max-width:960px){
+  .tt-grid{grid-template-columns:1fr;overflow-y:auto}
+  .tt-root{overflow-y:auto}
+}

@@ -44,6 +44,70 @@ CREATE TABLE IF NOT EXISTS sessions (
 )
 """
 
+_TABLETOP_SCHEMAS = (
+    """
+    CREATE TABLE IF NOT EXISTS rooms (
+        room_id        TEXT PRIMARY KEY,
+        script_id      TEXT NOT NULL,
+        phase          TEXT NOT NULL,
+        act            INTEGER NOT NULL,
+        host_player_id TEXT NOT NULL,
+        deadline_at    REAL NOT NULL,
+        intro_done     TEXT NOT NULL,
+        version        INTEGER NOT NULL,
+        updated_at     TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS room_players (
+        room_id     TEXT NOT NULL,
+        role_id     TEXT NOT NULL,
+        player_id   TEXT NOT NULL,
+        nickname    TEXT NOT NULL,
+        token_hash  TEXT NOT NULL,
+        is_ai       INTEGER NOT NULL,
+        is_online   INTEGER NOT NULL,
+        ap_left     INTEGER NOT NULL,
+        vote_target TEXT NOT NULL,
+        vote_reason TEXT NOT NULL,
+        PRIMARY KEY (room_id, role_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS room_evidence (
+        room_id        TEXT NOT NULL,
+        card_id        TEXT NOT NULL,
+        holder_role_id TEXT NOT NULL,
+        visibility     TEXT NOT NULL,
+        shared_to      TEXT NOT NULL,
+        discovered_act INTEGER NOT NULL,
+        PRIMARY KEY (room_id, card_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS room_messages (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id        TEXT NOT NULL,
+        act            INTEGER NOT NULL,
+        channel        TEXT NOT NULL,
+        sender_role_id TEXT NOT NULL,
+        sender_name    TEXT NOT NULL,
+        content        TEXT NOT NULL,
+        created_at     TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS ai_beliefs (
+        room_id     TEXT NOT NULL,
+        role_id     TEXT NOT NULL,
+        act         INTEGER NOT NULL,
+        belief_json TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        PRIMARY KEY (room_id, role_id, act)
+    )
+    """,
+)
+
 
 def backend_name() -> str:
     """当前存档后端描述（供 /api/health 诊断，不含任何密钥）。"""
@@ -200,11 +264,17 @@ class TursoHTTPConnection:
 # ---------------------------------------------------------------------------
 
 
+def _init_schema(conn: Any) -> None:
+    conn.execute(_SCHEMA)
+    for ddl in _TABLETOP_SCHEMAS:
+        conn.execute(ddl)
+    conn.commit()
+
+
 def _local_sqlite() -> Any:
     path = os.getenv("GAME_DB_PATH", _DEFAULT_DB_PATH)
     conn = sqlite3.connect(path, check_same_thread=False)
-    conn.execute(_SCHEMA)
-    conn.commit()
+    _init_schema(conn)
     return conn, f"本地 SQLite（{path}）"
 
 
@@ -217,13 +287,12 @@ def _cloud_conn(url: str, token: str) -> Tuple[Any, str]:
     else:
         try:
             conn = libsql.connect(database=url, auth_token=token)
-            conn.execute(_SCHEMA)
-            conn.commit()
+            _init_schema(conn)
             return conn, "Turso 云数据库（libsql 驱动）"
         except Exception as exc:
             logger.warning("libsql 驱动连接失败（%s），改用 Turso HTTP API", exc)
     conn = TursoHTTPConnection(url, token)
-    conn.execute(_SCHEMA)
+    _init_schema(conn)
     return conn, "Turso 云数据库（HTTP API）"
 
 
@@ -321,3 +390,222 @@ def list_saves(ids: List[str]) -> List[Dict[str, Any]]:
             clues_found = 0
         saves.append({"session_id": sid, "clues_found": clues_found, "updated_at": updated_at})
     return saves
+
+
+# ---------------------------------------------------------------------------
+# 四人实体本持久化接口（rooms / room_players / room_evidence / room_messages / ai_beliefs）
+# ---------------------------------------------------------------------------
+
+
+def save_room_meta(room: Dict[str, Any]) -> None:
+    """保存或更新房间主状态元数据。"""
+    conn = _connect()
+    with _lock:
+        conn.execute(
+            "INSERT OR REPLACE INTO rooms "
+            "(room_id, script_id, phase, act, host_player_id, deadline_at, intro_done, version, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                room["room_id"],
+                room.get("script_id", "manor_4p_v1"),
+                room["phase"],
+                int(room.get("act", 1)),
+                room.get("host_player_id", ""),
+                float(room.get("deadline_at", 0.0)),
+                json.dumps(list(room.get("intro_done") or []), ensure_ascii=False),
+                int(room.get("version", 1)),
+                time.strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        )
+        conn.commit()
+
+
+def upsert_room_player(room_id: str, player: Dict[str, Any]) -> None:
+    """写入或更新房间内某个角色席位的归属与状态。"""
+    conn = _connect()
+    with _lock:
+        conn.execute(
+            "INSERT OR REPLACE INTO room_players "
+            "(room_id, role_id, player_id, nickname, token_hash, is_ai, is_online, ap_left, vote_target, vote_reason) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                room_id,
+                player["role_id"],
+                player.get("player_id", ""),
+                player.get("nickname", ""),
+                player.get("token_hash", ""),
+                1 if player.get("is_ai") else 0,
+                1 if player.get("is_online") else 0,
+                int(player.get("ap_left", 0)),
+                player.get("vote_target", ""),
+                player.get("vote_reason", ""),
+            ),
+        )
+        conn.commit()
+
+
+def upsert_room_evidence(room_id: str, ev: Dict[str, Any]) -> None:
+    """写入或更新一张搜证卡的持有与可见性。"""
+    conn = _connect()
+    with _lock:
+        conn.execute(
+            "INSERT OR REPLACE INTO room_evidence "
+            "(room_id, card_id, holder_role_id, visibility, shared_to, discovered_act) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                room_id,
+                ev["card_id"],
+                ev["holder_role_id"],
+                ev.get("visibility", "private"),
+                json.dumps(list(ev.get("shared_to") or []), ensure_ascii=False),
+                int(ev.get("discovered_act", 1)),
+            ),
+        )
+        conn.commit()
+
+
+def append_room_message(room_id: str, msg: Dict[str, Any]) -> int:
+    """追加一条公聊或私聊消息，返回自增 id（失败时返回 0）。"""
+    conn = _connect()
+    created_at = msg.get("created_at") or time.strftime("%Y-%m-%d %H:%M:%S")
+    with _lock:
+        cur = conn.execute(
+            "INSERT INTO room_messages (room_id, act, channel, sender_role_id, sender_name, content, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                room_id,
+                int(msg.get("act", 1)),
+                msg.get("channel", "public"),
+                msg.get("sender_role_id", ""),
+                msg.get("sender_name", ""),
+                msg.get("content", ""),
+                created_at,
+            ),
+        )
+        conn.commit()
+        last_id = getattr(cur, "lastrowid", None)
+        if isinstance(last_id, int) and last_id > 0:
+            return last_id
+        row = conn.execute(
+            "SELECT MAX(id) FROM room_messages WHERE room_id = ?", (room_id,)
+        ).fetchone()
+        return int(row[0]) if row and row[0] is not None else 0
+
+
+def save_ai_belief(room_id: str, role_id: str, act: int, belief: Dict[str, Any]) -> None:
+    """保存 AI 角色在当前幕的私有推理账本。"""
+    conn = _connect()
+    with _lock:
+        conn.execute(
+            "INSERT OR REPLACE INTO ai_beliefs (room_id, role_id, act, belief_json, updated_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                room_id,
+                role_id,
+                int(act),
+                json.dumps(belief, ensure_ascii=False),
+                time.strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        )
+        conn.commit()
+
+
+def load_room_full(room_id: str) -> Optional[Dict[str, Any]]:
+    """按 room_id 加载完整的实体本房间状态（含席位、线索、消息、AI 推理）。"""
+    conn = _connect()
+    with _lock:
+        room_row = conn.execute(
+            "SELECT room_id, script_id, phase, act, host_player_id, deadline_at, intro_done, version "
+            "FROM rooms WHERE room_id = ?",
+            (room_id,),
+        ).fetchone()
+        if room_row is None:
+            return None
+        player_rows = conn.execute(
+            "SELECT role_id, player_id, nickname, token_hash, is_ai, is_online, ap_left, vote_target, vote_reason "
+            "FROM room_players WHERE room_id = ?",
+            (room_id,),
+        ).fetchall()
+        ev_rows = conn.execute(
+            "SELECT card_id, holder_role_id, visibility, shared_to, discovered_act "
+            "FROM room_evidence WHERE room_id = ?",
+            (room_id,),
+        ).fetchall()
+        msg_rows = conn.execute(
+            "SELECT id, act, channel, sender_role_id, sender_name, content, created_at "
+            "FROM room_messages WHERE room_id = ? ORDER BY id ASC",
+            (room_id,),
+        ).fetchall()
+        belief_rows = conn.execute(
+            "SELECT role_id, act, belief_json FROM ai_beliefs WHERE room_id = ? ORDER BY act ASC",
+            (room_id,),
+        ).fetchall()
+
+    try:
+        intro_done = json.loads(room_row[6] or "[]")
+    except (TypeError, ValueError):
+        intro_done = []
+
+    players: Dict[str, Dict[str, Any]] = {}
+    for r in player_rows:
+        players[r[0]] = {
+            "role_id": r[0],
+            "player_id": r[1],
+            "nickname": r[2],
+            "token_hash": r[3],
+            "is_ai": bool(r[4]),
+            "is_online": bool(r[5]),
+            "ap_left": int(r[6]),
+            "vote_target": r[7] or "",
+            "vote_reason": r[8] or "",
+        }
+
+    evidence: Dict[str, Dict[str, Any]] = {}
+    for r in ev_rows:
+        try:
+            shared_to = json.loads(r[3] or "[]")
+        except (TypeError, ValueError):
+            shared_to = []
+        evidence[r[0]] = {
+            "card_id": r[0],
+            "holder_role_id": r[1],
+            "visibility": r[2],
+            "shared_to": shared_to,
+            "discovered_act": int(r[4]),
+        }
+
+    messages: List[Dict[str, Any]] = [
+        {
+            "id": int(r[0]),
+            "act": int(r[1]),
+            "channel": r[2],
+            "sender_role_id": r[3],
+            "sender_name": r[4],
+            "content": r[5],
+            "created_at": r[6],
+        }
+        for r in msg_rows
+    ]
+
+    beliefs: Dict[str, Dict[int, Dict[str, Any]]] = {}
+    for role_id, act_num, b_raw in belief_rows:
+        try:
+            b_obj = json.loads(b_raw or "{}")
+        except (TypeError, ValueError):
+            b_obj = {}
+        beliefs.setdefault(role_id, {})[int(act_num)] = b_obj
+
+    return {
+        "room_id": room_row[0],
+        "script_id": room_row[1],
+        "phase": room_row[2],
+        "act": int(room_row[3]),
+        "host_player_id": room_row[4],
+        "deadline_at": float(room_row[5]),
+        "intro_done": intro_done,
+        "version": int(room_row[7]),
+        "players": players,
+        "evidence": evidence,
+        "messages": messages,
+        "beliefs": beliefs,
+    }

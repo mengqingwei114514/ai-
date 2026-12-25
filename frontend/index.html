@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>雾隐庄园 · 失控的NPC</title>
+<link rel="stylesheet" href="/tabletop.css">
 <style>
 :root{
   --bg:#0b0912; --panel:#171322; --panel2:#1f1830; --border:#332a4a;
@@ -164,9 +165,11 @@ body.busy .npc-card{opacity:.45;pointer-events:none}
 <header>
   <h1 id="worldTitle">雾隐庄园</h1>
   <span class="sub">失控的NPC · 悬疑剧本杀</span>
-  <button id="saveMgrBtn" type="button" class="new-game-btn">存档</button>
+  <button id="modeTabletopBtn" type="button" class="new-game-btn" style="margin-left:auto">🎭 4人实体本</button>
+  <button id="saveMgrBtn" type="button" class="new-game-btn" style="margin-left:0">存档</button>
 </header>
-<main>
+<div id="tabletopRoot" class="tt-root" style="display:none"></div>
+<main id="soloMain">
   <aside class="panel npc-panel">
     <div class="panel-title">◈ 庄园人物</div>
     <div class="panel-body" id="npcList"><div class="clue empty">加载中…</div></div>
@@ -585,5 +588,7 @@ $('composer').addEventListener('submit', e => { e.preventDefault(); send(); });
 $('saveMgrBtn').addEventListener('click', showSavePicker);
 startGame();
 </script>
+<script src="/tabletop.js" defer></script>
+</body>
 </body>
 </html>

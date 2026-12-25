@@ -860,6 +860,29 @@ async def api_clues(session_id: str = "") -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# 四人实体本联机模块（挂载在静态目录之前，不破坏既有单人接口）
+# ---------------------------------------------------------------------------
+try:
+    from . import agent_brain as _tt_brain  # noqa: E402
+    from .tabletop_engine import TabletopManager as _TabletopManager  # noqa: E402
+    from .tabletop_ws import create_tabletop_router as _create_tt_router  # noqa: E402
+except ImportError:
+    import agent_brain as _tt_brain  # noqa: E402
+    from tabletop_engine import TabletopManager as _TabletopManager  # noqa: E402
+    from tabletop_ws import create_tabletop_router as _create_tt_router  # noqa: E402
+
+_tabletop_llm = _tt_brain.LLMProvider(
+    get_qwen_client=_get_qwen_client,
+    get_deepseek_client=_get_deepseek_client,
+    qwen_model=QWEN_MODEL,
+    deepseek_model=DEEPSEEK_MODEL,
+    timeout=MODEL_TIMEOUT,
+)
+TABLETOP_MANAGER = _TabletopManager(llm_provider=_tabletop_llm)
+app.include_router(_create_tt_router(TABLETOP_MANAGER))
+
+
+# ---------------------------------------------------------------------------
 # 静态托管：挂载 ../frontend（存在时），单端口同时服务前端页面与 API
 # ---------------------------------------------------------------------------
 if FRONTEND_DIR.is_dir():
