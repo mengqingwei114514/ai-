@@ -19,10 +19,32 @@
   };
 
   const ROLE_AVATARS = {
-    role_detective: '<svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="10" fill="#1e2436"/><circle cx="40" cy="30" r="15" fill="#e8d9b8"/><path d="M18 24 Q40 10 62 24 L56 26 Q40 18 24 26 Z" fill="#2d2640"/><path d="M16 66 Q40 46 64 66 L64 80 L16 80 Z" fill="#2c354f"/><circle cx="54" cy="52" r="7" fill="none" stroke="#c9a227" stroke-width="2.5"/><path d="M59 57 L66 64" stroke="#c9a227" stroke-width="2.5"/></svg>',
-    role_john: AVATARS.butler,
-    role_lily: AVATARS.maid,
-    role_vincent: AVATARS.nephew
+    role_detective: '<img src="/assets/portrait_linmo.jpg" alt="林墨">',
+    role_john: '<img src="/assets/portrait_john.jpg" alt="约翰·卡特">',
+    role_lily: '<img src="/assets/portrait_lily.jpg" alt="莉莉·艾文">',
+    role_vincent: '<img src="/assets/portrait_vincent.jpg" alt="文森特·布莱克">'
+  };
+
+  const LOC_IMAGES = {
+    loc_study: '/assets/scene_study.jpg',
+    loc_greenhouse: '/assets/scene_greenhouse.jpg',
+    loc_pantry: '/assets/scene_billiard.jpg',
+    loc_quarters: '/assets/scene_quarters.jpg'
+  };
+
+  const EV_IMAGES = {
+    ev_brandy_pot: '/assets/card_brandy_pot.jpg',
+    ev_muddy_prints: '/assets/card_muddy_prints.jpg',
+    ev_brandy_glass: '/assets/card_brandy_glass.jpg',
+    ev_poison_log: '/assets/card_poison_cabinet.jpg',
+    ev_greenhouse_keys: '/assets/card_keys.jpg',
+    ev_aconite_note: '/assets/card_aconite_note.jpg',
+    ev_hearth_ashes: '/assets/card_hearth_ashes.jpg',
+    ev_billiard_dust: '/assets/card_billiard_dust.jpg',
+    ev_servant_timing: '/assets/card_servant_timing.jpg',
+    ev_vincent_iou: '/assets/card_iou.jpg',
+    ev_lily_letters: '/assets/card_letters.jpg',
+    ev_forged_will: '/assets/card_forged_will.jpg'
   };
 
   const tt = {
@@ -277,6 +299,10 @@
   function renderLobby() {
     const box = el('div', 'tt-lobby');
     const world = (tt.meta && tt.meta.world) || {};
+    const banner = el('img', 'tt-lobby-banner');
+    banner.src = '/assets/scene_manor.jpg';
+    banner.alt = '雾隐庄园';
+    box.appendChild(banner);
     box.appendChild(el('h2', '', (world.title || '雾隐庄园 · 实体圆桌本')));
     box.appendChild(el('div', 'tt-lobby-desc', (world.background || '') + '\n提示：4 名角色空位将由具备独立推理大脑的 AI 自动补位，1 名真人也可立即开局！'));
 
@@ -643,14 +669,24 @@
       const lg = el('div', 'tt-loc-grid');
       for (const loc of snap.locations || []) {
         const lc = el('div', 'tt-loc-card');
+        const locImg = LOC_IMAGES[loc.location_id];
+        if (locImg) {
+          const im = el('img', 'tt-loc-img');
+          im.src = locImg;
+          im.alt = loc.name;
+          im.loading = 'lazy';
+          lc.appendChild(im);
+        }
+        const row = el('div', 'tt-loc-row');
         const txt = el('div');
         txt.appendChild(el('div', 'tt-role-title', loc.name));
         txt.appendChild(el('div', 'tt-role-sub', '可搜卡牌：' + loc.remaining));
         const btn = el('button', 'tt-btn tt-btn-sm', '搜查');
         btn.disabled = ap <= 0 || loc.remaining <= 0;
         btn.addEventListener('click', () => sendWS({ type: 'search_location', location_id: loc.location_id }));
-        lc.appendChild(txt);
-        lc.appendChild(btn);
+        row.appendChild(txt);
+        row.appendChild(btn);
+        lc.appendChild(row);
         lg.appendChild(lc);
       }
       box.appendChild(lg);
@@ -661,6 +697,14 @@
   function renderEvidenceCard(ev, snap) {
     const isPriv = ev.visibility !== 'public';
     const card = el('div', 'tt-ev-card' + (isPriv ? ' private' : ''));
+    const evImg = EV_IMAGES[ev.card_id];
+    if (evImg) {
+      const im = el('img', 'tt-ev-img');
+      im.src = evImg;
+      im.alt = ev.title;
+      im.loading = 'lazy';
+      card.appendChild(im);
+    }
     card.appendChild(el('div', 'tt-ev-title', (isPriv ? '🔒 ' : '🔍 ') + ev.title));
     card.appendChild(el('div', 'tt-ev-desc', ev.description));
     const meta = el('div', 'tt-ev-meta');
@@ -879,7 +923,14 @@
     body.appendChild(el('h4', '', '\n📜 全员秘密与真实时间线'));
     for (const r of rev.all_roles || []) {
       const card = el('div', 'tt-belief-card');
-      card.appendChild(el('div', 'tt-ev-title', r.name + ' · ' + r.title + (r.is_culprit ? '【真凶】' : '')));
+      const headRow = el('div', 'tt-seat-head');
+      const port = el('div', 'portrait');
+      port.innerHTML = ROLE_AVATARS[r.role_id] || AVATARS.generic;
+      headRow.appendChild(port);
+      const headTxt = el('div');
+      headTxt.appendChild(el('div', 'tt-ev-title', r.name + ' · ' + r.title + (r.is_culprit ? '【真凶】' : '')));
+      headRow.appendChild(headTxt);
+      card.appendChild(headRow);
       card.appendChild(el('div', '', '核心秘密：' + r.core_secret));
       card.appendChild(el('div', 'tt-role-sub', '真实时间线：' + r.true_timeline));
       body.appendChild(card);

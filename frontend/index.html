@@ -20,9 +20,11 @@ body{
   display:flex;flex-direction:column;height:100vh;overflow:hidden;
 }
 header{
-  display:flex;align-items:baseline;gap:14px;padding:12px 18px;
+  display:flex;align-items:baseline;gap:14px;padding:20px 18px;
   border-bottom:1px solid var(--border);
-  background:linear-gradient(180deg,rgba(201,162,39,.06),transparent);
+  background:
+    linear-gradient(90deg,rgba(11,9,18,.94) 0%,rgba(11,9,18,.72) 34%,rgba(11,9,18,.30) 68%,rgba(11,9,18,.50) 100%),
+    url('/assets/scene_manor.jpg') center 30%/cover no-repeat;
 }
 header h1{
   font-family:Georgia,"Times New Roman",serif;letter-spacing:3px;color:var(--gold);
@@ -52,6 +54,7 @@ main{
 .npc-card:hover{border-color:var(--gold-dim)}
 .npc-card.active{border-color:var(--gold);box-shadow:0 0 12px rgba(201,162,39,.25)}
 .npc-card .portrait{flex:0 0 64px;width:64px;height:64px}
+.portrait img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
 .npc-card .info{flex:1;min-width:0}
 .npc-card .name{font-weight:600;font-size:14px}
 .npc-card .role{color:var(--muted);font-size:12px;margin-bottom:6px}
@@ -103,6 +106,7 @@ body.busy .npc-card{opacity:.45;pointer-events:none}
 }
 .clue .clue-title{font-size:13px;font-weight:600;color:var(--gold);margin-bottom:4px}
 .clue .clue-desc{font-size:12px;color:var(--muted);line-height:1.6}
+.clue-img{width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--border);margin-bottom:8px;display:block}
 .clue.new{border-color:var(--gold);animation:clueGlow 1.6s ease 2}
 @keyframes clueGlow{0%,100%{box-shadow:0 0 4px rgba(201,162,39,.3)}50%{box-shadow:0 0 22px rgba(201,162,39,.8)}}
 .clue.empty{color:var(--muted);font-size:12px;text-align:center;padding:20px 0}
@@ -203,9 +207,9 @@ body.busy .npc-card{opacity:.45;pointer-events:none}
 'use strict';
 
 const AVATARS = {
-  butler: '<svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="10" fill="#241d33"/><circle cx="40" cy="28" r="15" fill="#e8d9b8"/><path d="M22 26 Q28 14 40 14 Q52 14 58 26 Q58 20 40 18 Q22 20 22 26 Z" fill="#cfd2dd"/><path d="M17 64 Q40 44 63 64 L63 80 L17 80 Z" fill="#3b2f4c"/><path d="M33 48 L40 56 L47 48" fill="none" stroke="#c9a227" stroke-width="3"/><circle cx="52" cy="27" r="5" fill="none" stroke="#c9a227" stroke-width="2"/><path d="M55 28 Q62 26 63 30" fill="none" stroke="#c9a227" stroke-width="1.5"/></svg>',
-  maid: '<svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="10" fill="#241d33"/><circle cx="40" cy="30" r="15" fill="#f0dcbe"/><path d="M20 30 Q26 18 40 18 Q54 18 60 30 Q60 24 40 22 Q20 24 20 30 Z" fill="#7a5230"/><path d="M24 22 Q40 8 56 22 L52 20 Q40 14 28 20 Z" fill="#f5f0e6"/><path d="M17 66 Q40 46 63 66 L63 80 L17 80 Z" fill="#4a3b5e"/><path d="M32 52 L40 58 L48 52" fill="none" stroke="#d8d2c4" stroke-width="3"/></svg>',
-  nephew: '<svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="10" fill="#241d33"/><circle cx="40" cy="28" r="15" fill="#e8d9b8"/><path d="M22 26 Q34 10 46 12 Q58 14 58 26 Q50 18 40 18 Q30 18 22 26 Z" fill="#2e2a33"/><path d="M17 64 Q40 46 63 64 L63 80 L17 80 Z" fill="#5a2430"/><path d="M32 46 L40 52 L48 46 L52 40 L40 50 L28 40 Z" fill="#c9a227"/><path d="M33 30 Q40 34 47 30" fill="none" stroke="#3a2f45" stroke-width="2"/></svg>',
+  butler: '<img src="/assets/portrait_john.jpg" alt="约翰·卡特">',
+  maid: '<img src="/assets/portrait_lily.jpg" alt="莉莉·艾文">',
+  nephew: '<img src="/assets/portrait_vincent.jpg" alt="文森特·布莱克">',
   generic: '<svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="10" fill="#241d33"/><circle cx="40" cy="30" r="15" fill="#cbbfa8"/><path d="M24 26 Q40 14 56 26 Q56 20 40 18 Q24 20 24 26 Z" fill="#8a7f9a"/><path d="M17 66 Q40 46 63 66 L63 80 L17 80 Z" fill="#3b2f4c"/></svg>'
 };
 function pickAvatar(id){
@@ -215,6 +219,16 @@ function pickAvatar(id){
   if (s.includes('nephew')) return AVATARS.nephew;
   return AVATARS.generic;
 }
+
+const CLUE_IMAGES = {
+  clue_001: '/assets/card_brandy_pot.jpg',
+  clue_002: '/assets/card_hearth_ashes.jpg',
+  clue_003: '/assets/card_brandy_glass.jpg',
+  clue_004: '/assets/card_letters.jpg',
+  clue_005: '/assets/card_forged_will.jpg',
+  clue_006: '/assets/card_muddy_prints.jpg',
+  clue_007: '/assets/card_iou.jpg'
+};
 
 const MOODS = {
   neutral:['😐','平静'], happy:['🙂','愉悦'], suspicious:['🤨','警惕'], angry:['😠','愤怒'],
@@ -425,6 +439,15 @@ function addClue(clue, silent){
   if (empty) empty.remove();
   const card = document.createElement('div');
   card.className = 'clue new';
+  const imgSrc = CLUE_IMAGES[clue.id];
+  if (imgSrc){
+    const im = document.createElement('img');
+    im.className = 'clue-img';
+    im.src = imgSrc;
+    im.alt = clue.title || clue.id;
+    im.loading = 'lazy';
+    card.appendChild(im);
+  }
   const t = document.createElement('div');
   t.className = 'clue-title';
   t.textContent = '🔍 ' + (clue.title || clue.id);

@@ -70,8 +70,10 @@
 .tt-loc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
 .tt-loc-card{
   background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;
-  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  display:flex;flex-direction:column;align-items:stretch;gap:6px;
 }
+.tt-loc-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tt-loc-img{width:100%;height:78px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:block}
 .tt-tabs{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap;background:#141020}
 .tt-tab{
   background:none;border:1px solid var(--border);color:var(--muted);border-radius:999px;
@@ -116,6 +118,11 @@
 .tt-belief-card{
   background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px;
 }
+
+/* 电影感视觉素材 */
+.portrait img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.tt-ev-img{width:100%;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--border);margin-bottom:8px;display:block}
+.tt-lobby-banner{width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--border);margin-bottom:12px;display:block}
 
 @media (max-width:960px){
   .tt-grid{grid-template-columns:1fr;overflow-y:auto}
